@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: openfinance-investments-service
+  config:
+    import: classpath:arch-platform.yml
+  datasource:
+    url: ${INVESTMENTS_DB_URL:jdbc:postgresql://localhost:5432/investments}
+    username: ${INVESTMENTS_DB_USER:arch_investments}
+    password: ${INVESTMENTS_DB_PASSWORD}
+  sql:
+    init:
+      mode: always
+server:
+  port: ${PORT:8082}

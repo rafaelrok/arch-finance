@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: rag-ingestion-service
+  config:
+    import: classpath:arch-platform.yml
+  datasource:
+    url: ${VECTOR_DB_URL:jdbc:postgresql://localhost:5433/knowledge}
+    username: ${VECTOR_WRITER_USER:rag_writer}
+    password: ${VECTOR_WRITER_PASSWORD}
+server:
+  port: ${PORT:8084}
+arch:
+  knowledge-directory: ${KNOWLEDGE_DIRECTORY:docs/knowledge-base}
+  auto-seed: ${AUTO_SEED:true}

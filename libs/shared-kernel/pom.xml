@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>org.archfinance</groupId><artifactId>arch-finance</artifactId><version>0.1.0</version><relativePath>../../pom.xml</relativePath>
+  </parent>
+  <artifactId>shared-kernel</artifactId>
+  <dependencies>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc</artifactId></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-actuator</artifactId></dependency>
+    <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><scope>test</scope></dependency>
+    <dependency><groupId>com.tngtech.archunit</groupId><artifactId>archunit</artifactId><version>${archunit.version}</version><scope>test</scope></dependency>
+    <dependency><groupId>dev.langchain4j</groupId><artifactId>langchain4j-core</artifactId><optional>true</optional></dependency>
+    <dependency><groupId>dev.langchain4j</groupId><artifactId>langchain4j-open-ai</artifactId><optional>true</optional></dependency>
+    <dependency><groupId>dev.langchain4j</groupId><artifactId>langchain4j-ollama</artifactId><optional>true</optional></dependency>
+  </dependencies>
+  <build>
+    <plugins>
+      <plugin>
+        <artifactId>maven-jar-plugin</artifactId>
+        <executions><execution><phase>test-compile</phase><goals><goal>test-jar</goal></goals></execution></executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

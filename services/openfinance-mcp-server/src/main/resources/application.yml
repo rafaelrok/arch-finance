@@ -1,0 +1,21 @@
+spring:
+  application:
+    name: openfinance-mcp-server
+  config:
+    import: classpath:arch-platform.yml
+  ai:
+    mcp:
+      server:
+        name: arch-finance-investments
+        version: 0.1.0
+        type: SYNC
+        protocol: STATELESS
+        capabilities:
+          resource: false
+          prompt: false
+          completion: false
+server:
+  port: ${PORT:8083}
+arch:
+  consent-url: ${CONSENT_URL:http://localhost:8081}
+  investments-url: ${INVESTMENTS_URL:http://localhost:8082}

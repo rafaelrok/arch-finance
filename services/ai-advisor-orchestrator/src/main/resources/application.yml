@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: ai-advisor-orchestrator
+  config:
+    import: classpath:arch-platform.yml
+  datasource:
+    url: ${VECTOR_DB_URL:jdbc:postgresql://localhost:5433/knowledge}
+    username: ${VECTOR_READER_USER:rag_reader}
+    password: ${VECTOR_READER_PASSWORD}
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD}
+      timeout: 4s
+server:
+  port: ${PORT:8080}
+arch:
+  mcp-url: ${MCP_URL:http://localhost:8083/mcp}
+  memory:
+    ttl: ${MEMORY_TTL:30m}
+    max-turns: ${MEMORY_MAX_TURNS:6}

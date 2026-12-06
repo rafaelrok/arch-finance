@@ -1,0 +1,38 @@
+spring:
+  threads:
+    virtual:
+      enabled: true
+  mvc:
+    problemdetails:
+      enabled: true
+  main:
+    banner-mode: 'off'
+server:
+  error:
+    include-message: never
+logging:
+  structured:
+    format:
+      console: logstash
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  tracing:
+    sampling:
+      probability: 1.0
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTLP_TRACES_ENDPOINT:http://localhost:4318/v1/traces}
+arch:
+  auth:
+    alice-token: ${ARCH_ALICE_TOKEN}
+    bob-token: ${ARCH_BOB_TOKEN}
+    internal-key: ${ARCH_INTERNAL_KEY}
