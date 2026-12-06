@@ -1,0 +1,145 @@
+name: arch-finance
+x-web: &web
+  restart: "no"
+  healthcheck:
+    test: ["CMD-SHELL", "curl -fsS http://localhost:$${PORT}/actuator/health/readiness || exit 1"]
+    start_period: 20s
+    interval: 3s
+    timeout: 3s
+    retries: 30
+x-web-env: &web-env
+  ARCH_ALICE_TOKEN: ${ARCH_ALICE_TOKEN:-demo-alice}
+  ARCH_BOB_TOKEN: ${ARCH_BOB_TOKEN:-demo-bob}
+  ARCH_INTERNAL_KEY: ${ARCH_INTERNAL_KEY:-arch-demo-internal}
+  OTLP_TRACES_ENDPOINT: http://jaeger:4318/v1/traces
+x-ai-env: &ai-env
+  SPRING_PROFILES_ACTIVE: ${AI_PROFILE:-demo}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  OPENAI_CHAT_MODEL: ${OPENAI_CHAT_MODEL:-gpt-4.1-mini}
+  OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-text-embedding-3-small}
+  OPENAI_EMBEDDING_DIMENSION: ${OPENAI_EMBEDDING_DIMENSION:-1536}
+  OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+  OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-qwen2.5:7b}
+  OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-nomic-embed-text}
+  OLLAMA_EMBEDDING_DIMENSION: ${OLLAMA_EMBEDDING_DIMENSION:-768}
+  VECTOR_DB_URL: jdbc:postgresql://vectors:5432/knowledge
+services:
+  core:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${CORE_ADMIN_PASSWORD:-arch-demo-core-admin}
+      CONSENT_DB_PASSWORD: ${CONSENT_DB_PASSWORD:-arch-demo-consents}
+      INVESTMENTS_DB_PASSWORD: ${INVESTMENTS_DB_PASSWORD:-arch-demo-investments}
+    volumes:
+      - core-data:/var/lib/postgresql/data
+      - ./infra/core-init.sh:/docker-entrypoint-initdb.d/01-core.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d consents"]
+      interval: 2s
+      timeout: 3s
+      retries: 25
+  vectors:
+    image: pgvector/pgvector:0.8.2-pg17
+    environment:
+      POSTGRES_DB: knowledge
+      POSTGRES_PASSWORD: ${VECTOR_ADMIN_PASSWORD:-arch-demo-vector-admin}
+      VECTOR_WRITER_PASSWORD: ${VECTOR_WRITER_PASSWORD:-arch-demo-writer}
+      VECTOR_READER_PASSWORD: ${VECTOR_READER_PASSWORD:-arch-demo-reader}
+    volumes:
+      - vector-data:/var/lib/postgresql/data
+      - ./infra/vector-init.sh:/docker-entrypoint-initdb.d/01-vector.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d knowledge"]
+      interval: 2s
+      timeout: 3s
+      retries: 25
+  redis:
+    image: redis:7.4-alpine
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-arch-demo-redis}
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --save '' --appendonly no"]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping | grep -qx PONG"]
+      interval: 2s
+      timeout: 3s
+      retries: 25
+  jaeger:
+    image: jaegertracing/jaeger:2.12.0
+    ports: ["127.0.0.1:16686:16686"]
+  consent:
+    <<: *web
+    build:
+      context: .
+      args: { MODULE: openfinance-consent-service }
+    environment:
+      <<: *web-env
+      PORT: "8081"
+      CONSENT_DB_URL: jdbc:postgresql://core:5432/consents
+      CONSENT_DB_PASSWORD: ${CONSENT_DB_PASSWORD:-arch-demo-consents}
+    depends_on:
+      core: { condition: service_healthy }
+    ports: ["127.0.0.1:8081:8081"]
+  investments:
+    <<: *web
+    build:
+      context: .
+      args: { MODULE: openfinance-investments-service }
+    environment:
+      <<: *web-env
+      PORT: "8082"
+      INVESTMENTS_DB_URL: jdbc:postgresql://core:5432/investments
+      INVESTMENTS_DB_PASSWORD: ${INVESTMENTS_DB_PASSWORD:-arch-demo-investments}
+    depends_on:
+      core: { condition: service_healthy }
+  mcp:
+    <<: *web
+    build:
+      context: .
+      args: { MODULE: openfinance-mcp-server }
+    environment:
+      <<: *web-env
+      PORT: "8083"
+      CONSENT_URL: http://consent:8081
+      INVESTMENTS_URL: http://investments:8082
+    depends_on:
+      consent: { condition: service_healthy }
+      investments: { condition: service_healthy }
+    ports: ["127.0.0.1:8083:8083"]
+  ingestion:
+    <<: *web
+    build:
+      context: .
+      args: { MODULE: rag-ingestion-service }
+    environment:
+      <<: [*web-env, *ai-env]
+      PORT: "8084"
+      KNOWLEDGE_DIRECTORY: /knowledge
+      VECTOR_WRITER_PASSWORD: ${VECTOR_WRITER_PASSWORD:-arch-demo-writer}
+    volumes:
+      - ./docs/knowledge-base:/knowledge:ro
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      vectors: { condition: service_healthy }
+    ports: ["127.0.0.1:8084:8084"]
+  advisor:
+    <<: *web
+    build:
+      context: .
+      args: { MODULE: ai-advisor-orchestrator }
+    environment:
+      <<: [*web-env, *ai-env]
+      PORT: "8080"
+      MCP_URL: http://mcp:8083/mcp
+      VECTOR_READER_PASSWORD: ${VECTOR_READER_PASSWORD:-arch-demo-reader}
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-arch-demo-redis}
+      MEMORY_TTL: ${MEMORY_TTL:-30m}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      ingestion: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      mcp: { condition: service_healthy }
+    ports: ["127.0.0.1:8080:8080"]
+volumes:
+  core-data:
+  vector-data:
