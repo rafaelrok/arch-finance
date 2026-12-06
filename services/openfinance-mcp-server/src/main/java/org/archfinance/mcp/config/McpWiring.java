@@ -1,5 +1,7 @@
 package org.archfinance.mcp.config;
 
+import java.net.http.HttpClient;
+import java.time.Duration;
 import java.util.Map;
 import io.modelcontextprotocol.common.McpTransportContext;
 import org.archfinance.mcp.adapter.out.http.ConsentHttpGateway;
@@ -15,9 +17,19 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.web.client.RestClient;
 
 @Configuration(proxyBeanMethods = false)
 class McpWiring {
+    @Bean
+    InternalHttp internalHttp(RestClient.Builder builder, DemoAuth auth) {
+        var factory = new JdkClientHttpRequestFactory(HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(3)).build());
+        factory.setReadTimeout(Duration.ofSeconds(5));
+        return new InternalHttp(builder.requestFactory(factory), auth);
+    }
+
     @Bean
     InvestmentTools investmentTools(InternalHttp http, @Value("${arch.consent-url}") String consent,
             @Value("${arch.investments-url}") String investments) {
