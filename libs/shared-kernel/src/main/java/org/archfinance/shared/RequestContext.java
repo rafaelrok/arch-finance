@@ -14,7 +14,11 @@ public record RequestContext(String traceId, UUID consentId) {
 
     public static void event(Logger logger, String event) {
         RequestContext context = CURRENT.get();
-        logger.atInfo().addKeyValue("traceId", context.traceId())
-                .addKeyValue("consentId", context.consentId()).log(event);
+        var entry = logger.atInfo();
+        if (context.traceId() != null && MDC.get("traceId") == null) {
+            entry.addKeyValue("traceId", context.traceId());
+        }
+        if (context.consentId() != null) entry.addKeyValue("consentId", context.consentId().toString());
+        entry.log(event);
     }
 }

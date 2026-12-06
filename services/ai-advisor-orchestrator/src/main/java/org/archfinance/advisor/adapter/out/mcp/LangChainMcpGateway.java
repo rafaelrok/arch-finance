@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.UUID;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.mcp.client.DefaultMcpClient;
+import dev.langchain4j.mcp.client.McpApplicationErrorException;
 import dev.langchain4j.mcp.client.transport.http.StreamableHttpMcpTransport;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
@@ -48,13 +49,13 @@ public record LangChainMcpGateway(String url, DemoAuth auth, JsonMapper json, Ob
                 .initializationTimeout(Duration.ofSeconds(10)).toolExecutionTimeout(Duration.ofSeconds(10)).build()) {
             var result = client.executeTool(ToolExecutionRequest.builder().id(UUID.randomUUID().toString()).name(tool)
                     .arguments(json.writeValueAsString(arguments)).build());
-            if (result.isError()) {
-                if ("CONSENT_DENIED".equals(result.resultText())) {
-                    throw new ApiFailure(HttpStatus.FORBIDDEN, "Consentimento inválido para esta operação.");
-                }
-                throw unavailable();
-            }
+            if (result.isError()) throw unavailable();
             return json.readValue(result.resultText(), type);
+        } catch (McpApplicationErrorException e) {
+            if ("CONSENT_DENIED".equals(e.getMessage())) {
+                throw new ApiFailure(HttpStatus.FORBIDDEN, "Consentimento inválido para esta operação.");
+            }
+            throw unavailable();
         } catch (ApiFailure e) {
             throw e;
         } catch (RuntimeException e) {
